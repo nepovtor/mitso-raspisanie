@@ -10,6 +10,7 @@ export function normalizeOfficial(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('no-published-data');
  let rows=[],dates=new Set();
  for(const week of Object.values(raw)){
+  if(Array.isArray(week)&&week.length===0)continue;
   if(!week||typeof week!=='object'||Array.isArray(week))throw Error('week-shape');
   for(const [date,slots] of Object.entries(week)){
    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||!Array.isArray(slots))throw Error('date-shape');

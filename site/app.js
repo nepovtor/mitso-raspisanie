@@ -37,8 +37,9 @@ function render(){
    a.append(covered?empty('Нет занятий','По данным МИТСО для выбранных дат и подгруппы занятий не указано.'):empty('Нет подтверждённых данных','Источник ещё не передал расписание на эти даты. Это не значит, что занятий нет.'));
  }
  $('refresh').disabled=running;
- $('sync-label').textContent=syncState==='loading'?'Проверяем расписание МИТСО…':syncState==='ready'?'МИТСО · копия от '+shortStamp(online.checkedAt):online?'Сохранённая копия · '+shortStamp(online.checkedAt):'МИТСО не ответил · расписание не подтверждено';
- if(online){$('status-title').textContent=syncState==='ready'?'Данные с портала МИТСО':'Последняя копия МИТСО';$('status-copy').textContent='Последняя успешная проверка: '+shortStamp(online.checkedAt)+'. GitHub проверяет источник по четвергам в 19:00 по Минску. Кнопка «Обновить» загружает последнюю опубликованную копию.'}
+ $('sync-label').textContent=syncState==='loading'?'Загружаем опубликованную копию…':syncState==='ready'&&online?.sourceStatus==='partial'?'МИТСО · неполная копия':syncState==='ready'?'МИТСО · копия от '+shortStamp(online.checkedAt):online?'Сохранённая копия · '+shortStamp(online.checkedAt):'Нет опубликованной копии расписания';
+ if(online?.sourceStatus==='partial'){$('status-title').textContent='Подтверждена часть расписания';$('status-copy').textContent='Два слота 21 декабря сверены по официальной форме МИТСО. Остальные занятия пока не подтверждены.'}
+ else if(online){$('status-title').textContent=syncState==='ready'?'Данные с портала МИТСО':'Последняя копия МИТСО';$('status-copy').textContent='Последняя успешная проверка: '+shortStamp(online.checkedAt)+'. GitHub проверяет источник по четвергам в 19:00 по Минску. Кнопка «Обновить» загружает последнюю опубликованную копию.'}
  else if(saved?.lessons?.length){$('status-title').textContent='Импорт с устройства';$('status-copy').textContent='Загружено '+shortStamp(saved.at)+'. Эти записи не сверены с порталом.'}
  else {$('status-title').textContent='Источник МИТСО';$('status-copy').textContent='Пока портал не подтвердил расписание, можно открыть его напрямую или загрузить полученный файл.'}
 
@@ -71,7 +72,7 @@ async function refresh(){
   if(!res.ok)throw Error('offline');
   const next=await res.json();
   if(next.sourceStatus==='unavailable')throw Error('offline');
-  if(!Array.isArray(next.dates)||!next.dates.length||!Number.isFinite(Date.parse(next.checkedAt)))throw Error('invalid');
+  if(!Array.isArray(next.dates)||(!next.dates.length&&next.sourceStatus!=='partial')||!Number.isFinite(Date.parse(next.checkedAt)))throw Error('invalid');
   online={...next,lessons:next.lessons.length?normalize(next.lessons):[]};
   write('mitso-2321-official-v1',online);syncState='ready';
  }catch{syncState='unavailable'}finally{running=false;render()}
