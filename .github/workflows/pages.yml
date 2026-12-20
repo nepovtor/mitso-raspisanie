@@ -1,0 +1,58 @@
+name: Расписание и GitHub Pages
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 16 * * 4"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mitso-pages
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check and safely store the official schedule
+        if: github.event_name != 'push'
+        shell: bash
+        run: |
+          set +e
+          node scripts/refresh.mjs
+          status=$?
+          set -e
+          if [ "$status" -eq 2 ]; then
+            echo "::warning::MITSO is unavailable; keeping the last verified snapshot."
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          if ! git diff --quiet -- site/schedule.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- site/schedule.json
+            git commit -m "Update verified MITSO schedule"
+            git push
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
